@@ -1,15 +1,17 @@
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { io, Socket } from 'socket.io-client';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  standalone: true,
+  imports: [CommonModule, FormsModule],
   templateUrl: './app.html',
-  styleUrl: './app.css'
+  styleUrls: ['./app.css']
 })
 export class App implements OnInit, OnDestroy {
-  protected readonly title = signal('Monitor PC');
+  title = 'Monitor PC - Múltiples Dispositivos';
   
   socket: Socket | null = null;
   serverUrl = signal('http://localhost:3000');
@@ -18,39 +20,28 @@ export class App implements OnInit, OnDestroy {
   connectionStatus = signal('Desconectado');
   statusClass = signal('disconnected');
   
-  // Datos del PC
+  // Datos de esta PC
   hostname = signal('-');
   ip = signal('-');
   mac = signal('-');
   platform = signal('-');
   timestamp = signal('-');
 
+  // Lista de todas las PCs
+  allPCs = signal<any[]>([]);
+  connectedCount = signal(0);
+
   ngOnInit() {
-    // Cargar URL guardada
     const savedUrl = localStorage.getItem('pcMonitorServer');
     if (savedUrl) {
       this.serverUrl.set(savedUrl);
     }
     
-    // Auto-conectar después de un breve delay
-    setTimeout(() => this.testLocal(), 1000);
+    setTimeout(() => this.connectServer(), 1000);
   }
 
   ngOnDestroy() {
     this.disconnectServer();
-  }
-
-  testLocal() {
-    this.serverUrl.set('https://horarios.loca.lt');
-    this.connectServer();
-  }
-
-  testServeo() {
-    const serveoUrl = prompt('Ingresa tu URL de Serveo (ej: https://abc123.serveo.net):', 'https://tu-servidor.serveo.net');
-    if (serveoUrl) {
-      this.serverUrl.set(serveoUrl);
-      this.connectServer();
-    }
   }
 
   connectServer() {
@@ -61,7 +52,6 @@ export class App implements OnInit, OnDestroy {
       return;
     }
 
-    // Desconectar si ya existe conexión
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
@@ -92,6 +82,8 @@ export class App implements OnInit, OnDestroy {
     }
     this.updateStatus('Desconectado', 'disconnected');
     this.clearDisplay();
+    this.allPCs.set([]);
+    this.connectedCount.set(0);
   }
 
   setupSocketEvents() {
@@ -100,6 +92,7 @@ export class App implements OnInit, OnDestroy {
     this.socket.on('connect', () => {
       console.log('✅ Conectado al servidor');
       this.updateStatus('Conectado ✅', 'connected');
+      this.getAllPCs();
     });
 
     this.socket.on('disconnect', () => {
@@ -109,26 +102,18 @@ export class App implements OnInit, OnDestroy {
 
     this.socket.on('connect_error', (error: any) => {
       console.error('❌ Error de conexión:', error);
-      
-      if (error.message?.includes('CORS') || error.message?.includes('polling')) {
-        this.updateStatus('Error CORS - Verifica servidor', 'disconnected');
-        this.showCorsHelp();
-      } else if (error.message?.includes('502')) {
-        this.updateStatus('Serveo no funciona - Usa localhost', 'disconnected');
-      } else {
-        this.updateStatus('Error: ' + error.message, 'disconnected');
-      }
+      this.updateStatus('Error de conexión', 'disconnected');
     });
 
     // Escuchar eventos de información
-    this.socket.on('pc-info-updated', (data: any) => this.updateDisplay(data));
     this.socket.on('pc-info', (data: any) => this.updateDisplay(data));
-  }
-
-  showCorsHelp() {
-    setTimeout(() => {
-      alert('Problema de CORS detectado.\n\nEn tu servidor NestJS, verifica que en main.ts tengas:\n\napp.enableCors({\n  origin: "*",\n  methods: "GET,HEAD,PUT,PATCH,POST,DELETE",\n  credentials: true,\n});\n\nY en tu Gateway:\n\n@WebSocketGateway({\n  cors: {\n    origin: "*",\n    methods: ["GET", "POST"]\n  }\n})');
-    }, 500);
+    this.socket.on('pc-info-updated', (data: any) => this.updateDisplay(data));
+    
+    // Escuchar lista de todas las PCs
+    this.socket.on('all-pcs-list', (pcs: any[]) => {
+      this.allPCs.set(pcs);
+      this.connectedCount.set(pcs.length);
+    });
   }
 
   updateStatus(message: string, type: string) {
@@ -153,16 +138,34 @@ export class App implements OnInit, OnDestroy {
   }
 
   requestUpdate() {
-    if (this.socket && this.socket.connected) {
+    if (this.socket?.connected) {
       this.socket.emit('refresh-info');
     } else {
       alert('Primero conecta al servidor');
     }
   }
 
+  getAllPCs() {
+    if (this.socket?.connected) {
+      this.socket.emit('get-all-pcs');
+    }
+  }
+
+  refreshAllPCs() {
+    this.getAllPCs();
+  }
+
   onServerUrlChange(event: Event) {
     const input = event.target as HTMLInputElement;
     this.serverUrl.set(input.value);
     localStorage.setItem('pcMonitorServer', input.value);
+  }
+
+  testServeo() {
+    const serveoUrl = prompt('Ingresa tu URL de Serveo (ej: https://abc123.serveo.net):', 'https://tu-servidor.serveo.net');
+    if (serveoUrl) {
+      this.serverUrl.set(serveoUrl);
+      this.connectServer();
+    }
   }
 }

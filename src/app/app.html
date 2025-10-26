@@ -1,108 +1,67 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Monitor PC - Solución Local</title>
-    <style>
-        body { 
-            font-family: Arial, sans-serif; 
-            margin: 20px; 
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-        }
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
-            background: white;
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-        .info-card { 
-            background: #f8f9fa; 
-            padding: 20px; 
-            margin: 15px 0; 
-            border-radius: 10px;
-            border-left: 4px solid #3498db;
-        }
-        .connected { color: #27ae60; font-weight: bold; }
-        .disconnected { color: #e74c3c; font-weight: bold; }
-        button { 
-            background: #3498db; 
-            color: white; 
-            border: none; 
-            padding: 12px 20px; 
-            border-radius: 5px; 
-            cursor: pointer;
-            margin: 5px;
-        }
-        .config-box {
-            background: #e8f4fd;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        input {
-            width: 100%;
-            padding: 10px;
-            margin: 8px 0;
-            border: 2px solid #bdc3c7;
-            border-radius: 5px;
-        }
-        .help-box {
-            background: #fff3cd;
-            border: 1px solid #ffeaa7;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 15px 0;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🖥️ Monitor PC - Conexión Local</h1>
-        
-        <div class="help-box">
-            <h3>⚠️ Instrucciones Rápidas:</h3>
-            <p>1. Asegúrate que tu servidor NestJS esté corriendo en puerto 3000</p>
-            <p>2. Usa <strong>http://localhost:3000</strong> para pruebas locales</p>
-            <p>3. Para hacerlo público, ejecuta en terminal aparte:</p>
-            <code>ssh -R 80:localhost:3000 serveo.net</code>
-        </div>
+<div class="container">
+    <h1>🖥️ Monitor PC - Múltiples Dispositivos</h1>
+    
+    <div class="help-box">
+        <h3>⚠️ Instrucciones:</h3>
+        <p>1. Conecta múltiples dispositivos a la misma URL</p>
+        <p>2. Cada dispositivo aparecerá en la lista automáticamente</p>
+        <p>3. La PC servidor se marca con 🟢 SERVER</p>
+    </div>
 
-        <div class="config-box">
-            <h3>⚙️ Configuración de Conexión</h3>
-            <input 
-                type="text" 
-                [value]="serverUrl()" 
-                (input)="onServerUrlChange($event)"
-                placeholder="http://localhost:3000">
-            <div>
-                <button (click)="connectServer()">🔗 Conectar</button>
-                <button (click)="disconnectServer()">🔌 Desconectar</button>
-                <button (click)="testLocal()" style="background: #27ae60;">🧪 Probar Local</button>
-            </div>
-        </div>
-
-        <div id="connection-status" class="info-card">
-            <strong>Estado:</strong> 
-            <span [class]="statusClass()">{{ connectionStatus() }}</span>
-        </div>
-
-        <div id="pc-info" class="info-card">
-            <h3>📊 Información del Servidor:</h3>
-            <p><strong>🖥️ Hostname:</strong> {{ hostname() }}</p>
-            <p><strong>🌐 IP:</strong> {{ ip() }}</p>
-            <p><strong>🔗 MAC:</strong> {{ mac() }}</p>
-            <p><strong>💻 Plataforma:</strong> {{ platform() }}</p>
-            <p><strong>🕒 Última actualización:</strong> {{ timestamp() }}</p>
-        </div>
-
-        <div style="text-align: center;">
-            <button (click)="requestUpdate()">🔄 Actualizar</button>
-            <button (click)="testServeo()" style="background: #e67e22;">🌐 Probar Serveo</button>
+    <div class="config-box">
+        <h3>⚙️ Configuración de Conexión</h3>
+        <input 
+            type="text" 
+            [value]="serverUrl()" 
+            (input)="onServerUrlChange($event)"
+            placeholder="http://localhost:3000">
+        <div>
+            <button (click)="connectServer()">🔗 Conectar</button>
+            <button (click)="disconnectServer()">🔌 Desconectar</button>
+            <button (click)="refreshAllPCs()" style="background: #9b59b6;">🔄 Actualizar Lista</button>
         </div>
     </div>
 
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-</body>
-</html>
+    <div class="info-card">
+        <strong>Estado:</strong> 
+        <span [class]="statusClass()">{{ connectionStatus() }}</span>
+        <strong style="margin-left: 20px;">Dispositivos Conectados:</strong> 
+        <span>{{ connectedCount() }}</span>
+    </div>
+
+    <!-- Información de esta PC -->
+    <div class="info-card">
+        <h3>📊 Información de ESTA PC:</h3>
+        <p><strong>🖥️ Hostname:</strong> {{ hostname() }}</p>
+        <p><strong>🌐 IP:</strong> {{ ip() }}</p>
+        <p><strong>🔗 MAC:</strong> {{ mac() }}</p>
+        <p><strong>💻 Plataforma:</strong> {{ platform() }}</p>
+        <p><strong>🕒 Última actualización:</strong> {{ timestamp() }}</p>
+    </div>
+
+    <!-- Lista de todas las PCs conectadas -->
+    <div class="info-card">
+        <h3>👥 Todas las PCs Conectadas <span class="badge">{{ allPCs().length }}</span></h3>
+        <div class="pcs-grid">
+            <div *ngFor="let pc of allPCs()" 
+                 class="pc-card" 
+                 [class.server]="pc.id === 'server'"
+                 [class.connected]="pc.id !== 'server'">
+                <strong>🖥️ {{ pc.hostname }}</strong> 
+                <span *ngIf="pc.id === 'server'" class="badge server">SERVER</span>
+                <span *ngIf="pc.id !== 'server'" class="badge">CLIENT</span>
+                <p><strong>ID:</strong> {{ pc.id || 'N/A' }}</p>
+                <p><strong>IP:</strong> {{ pc.ip || 'N/A' }}</p>
+                <p><strong>MAC:</strong> {{ pc.mac || 'N/A' }}</p>
+                <p><strong>Plataforma:</strong> {{ pc.platform || 'N/A' }}</p>
+                <p><strong>Conectado:</strong> {{ pc.connectedAt ? (pc.connectedAt | date:'medium') : 'N/A' }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align: center;">
+        <button (click)="requestUpdate()">🔄 Actualizar Info</button>
+        <button (click)="getAllPCs()" style="background: #e67e22;">📋 Obtener Lista Completa</button>
+        <button (click)="testServeo()" style="background: #27ae60;">🌐 Probar Serveo</button>
+    </div>
+</div>
